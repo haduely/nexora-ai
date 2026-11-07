@@ -18,8 +18,9 @@ const promptLib = require("./lib/prompt");
 const verifier = require("./lib/verify");
 const studio = require("./lib/studio");
 const store = require("./lib/store");
+const animation = require("./lib/animation");
 
-const VERSION = "0.4.0";
+const VERSION = "0.5.0";
 const STAGE = 3;
 /**
  * Bind/port resolution.
@@ -507,8 +508,10 @@ routes["POST /api/chat"] = async (req, res) => {
   const history = ai.trimMessages(Array.isArray(body.history) ? body.history : []).slice(-MAX_HISTORY_MESSAGES);
   const persona = cfg.persona || {};
   const st = await studioStatus(false);
+  const animIntent = animation.detect(message);
   const system = promptLib.buildSystemPrompt({
     persona: persona,
+    animation: animIntent.isAnimation ? animIntent : null,
     studio: st && st.connected ? { connected: true, kind: st.kind, url: st.url, tools: st.tools || [] } : null
   });
 
@@ -585,7 +588,8 @@ routes["POST /api/chat"] = async (req, res) => {
       "[nexora] chat ok provider=" + providerId + " model=" + result.model +
       " ms=" + (Date.now() - t0) + " chars=" + text.length +
       " verify=e" + verification.stats.errors + ":w" + verification.stats.warnings +
-      " repair=" + repairRounds + " tools=" + toolRounds
+      " repair=" + repairRounds + " tools=" + toolRounds +
+      (animIntent.isAnimation ? " anim=" + animIntent.rig + "/" + animIntent.kind : "")
     );
     staticFiles.sendJson(res, 200, {
       text: text,
@@ -595,6 +599,7 @@ routes["POST /api/chat"] = async (req, res) => {
       usage: result.usage || null,
       ms: Date.now() - t0,
       truncated: truncated,
+      mode: animIntent.isAnimation ? { animation: true, rig: animIntent.rig, kind: animIntent.kind } : null,
       verification: {
         checked: true,
         findings: verification.findings.map((f) => ({ level: f.level, code: f.code, message: f.message })),

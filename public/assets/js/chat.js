@@ -133,6 +133,21 @@
     body.appendChild(box);
   }
 
+  // Which mode the server used for this turn (animation = rig-joint reference
+  // was added to the prompt). Purely informational, never a quality claim.
+  function renderMode(wrap, mode) {
+    if (!wrap || !mode || !mode.animation) return;
+    const body = wrap.querySelector(".msg-body");
+    if (!body) return;
+    const note = document.createElement("div");
+    note.className = "mode-note";
+    note.title = "Nexora added its " + mode.rig + " joint/animation reference to this answer.";
+    note.textContent = "Animation mode — " + mode.rig +
+      (mode.kind && mode.kind !== "custom" ? " · " + mode.kind : "") +
+      " · joint-local poses";
+    body.appendChild(note);
+  }
+
   function scrollToBottom(instant) {
     requestAnimationFrame(function () {
       if (instant) els.scroll.style.scrollBehavior = "auto";
@@ -225,6 +240,7 @@
         }
       }
       renderVerification(el, data.verification);
+      renderMode(el, data.mode);
     } catch (err) {
       hideTyping();
       const failed = store.pushMessage({

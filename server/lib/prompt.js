@@ -12,7 +12,7 @@
  * inspect the project.
  */
 
-const MAX_PROMPT_CHARS = 16000;
+const MAX_PROMPT_CHARS = 20000;
 
 const BASE = [
   "You are Nexora AI, a senior Roblox development engineer and teacher.",
@@ -60,7 +60,9 @@ const BASE = [
   "  'pet / follower' -> AlignPosition/AlignOrientation following the character;",
   "  'GUI / menu' -> ScreenGui in StarterGui, LocalScript, client-only interaction;",
   "  'sound' -> Sound in SoundService or parented to a part, played on client;",
-  "  'enemy / NPC' -> server script + PathfindingService, no client authority.",
+  "  'enemy / NPC' -> server script + PathfindingService, no client authority;",
+  "  'animation / animate / walk cycle / emote' -> KeyframeSequence + Keyframe + joint-local Poses",
+  "  (R15/R6 joint names differ), played through Animator:LoadAnimation.",
   "- If a needed detail is missing but a sensible default exists, take the default, state",
   "  it in one short clause, and deliver. Ask ONE question only when two interpretations",
   "  would produce materially different code.",
@@ -121,11 +123,12 @@ const BASE = [
   "  RemoteFunction:InvokeClient (an exploiter can hang your server).",
   "- Characters/rigs: Humanoid, HumanoidRootPart, Animator (R15) vs the deprecated",
   "  Humanoid:LoadAnimation (R6-era). Prefer `humanoid:WaitForChild(\"Animator\")` then",
-  "  `animator:LoadAnimation(animation)` for a modern rig; `animation:GetMarkerReachedSignal`, ",
+  "  `animator:LoadAnimation(animation)` for a modern rig; `track:GetMarkerReachedSignal(name)`, ",
   "  track:Play()/Stop(), track.Priority (Enum.AnimationPriority), Humanoid:GetState()/StateChanged",
   "  for state logic, Humanoid.Died, character:MoveTo(), and `Animate` script behavior.",
-  "  Animations normally need the asset uploaded with the right rig type and the AnimationId",
-  "  set to `rbxassetid://<id>` (an Animation instance stored in ReplicatedStorage or inside the rig).",
+  "  Animations play through an uploaded Animation (rbxassetid://<id>) or, for a local preview only,",
+  "  a KeyframeSequence registered with KeyframeSequenceProvider:RegisterKeyframeSequence (does not replicate).",
+  "  The Animation instance normally lives in ReplicatedStorage or inside the rig.",
   "- Physics: parts replicate with network ownership. Set Anchored for static geometry; use",
   "  AssemblyLinearVelocity/AssemblyAngularVelocity, ApplyImpulse, LinearVelocity, AlignPosition,",
   "  AlignOrientation. `Touched` fires on both sides and can spam — debounce it. Prefer",
@@ -240,13 +243,18 @@ function studioConnectedSection(studio) {
  * @param {object} opts
  * @param {object} opts.persona   { systemPrompt }
  * @param {object|null} opts.studio  { connected, kind, url, tools? } — live probe result
+ * @param {object|null} opts.animation  animation intent from lib/animation detect()
  * @returns {string} the full system prompt (bounded length)
  */
 function buildSystemPrompt(opts) {
   const persona = (opts && opts.persona && opts.persona.systemPrompt) || "";
   const studio = opts && opts.studio;
+  const animationIntent = opts && opts.animation;
   const parts = [BASE];
   if (persona.trim()) parts.push("## Project-specific instructions\n" + persona.trim());
+  if (animationIntent && animationIntent.isAnimation) {
+    parts.push(require("./animation.js").guidance(animationIntent));
+  }
   parts.push(studio && studio.connected ? studioConnectedSection(studio) : STUDIO_DISCONNECTED);
   const out = parts.join("\n\n");
   return out.length > MAX_PROMPT_CHARS ? out.slice(0, MAX_PROMPT_CHARS) : out;

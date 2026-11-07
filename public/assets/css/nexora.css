@@ -1041,6 +1041,20 @@ b { font-weight: 650; }
   font-size: 12.2px;
   color: var(--text-2);
 }
+.mode-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  font-size: 11.4px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
 
 /* ------------------------- Projects (Stage 3) ------------------------- */
 .new-project-form {
