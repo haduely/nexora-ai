@@ -165,7 +165,7 @@ All privileged traffic goes through the local Node process, so API keys stay in
 |-------|---------|--------|
 | Syntax | `node --check` on all changed JS files | 8/8 clean |
 | Module tests | `node tests/modules.test.js` | **10/10 passed** |
-| Roblox verification (deterministic) | `node tests/verify.test.js` | **24/24 passed** |
+| Roblox verification (deterministic) | `node tests/verify.test.js` | **26/26 passed** |
 | Server integration | `node tests/server.test.js` | **19/19 passed** |
 | MCP protocol (real JSON-RPC stub server) | `node tests/mcp.stub.test.js` | **8/8 passed** |
 | Studio MCP bridge (stdio to HTTP, mock server) | `node tests/studio.bridge.test.js` | **4/4 passed** |

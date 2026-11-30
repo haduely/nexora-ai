@@ -27,6 +27,17 @@ function stripCode(code) {
   while (i < n) {
     const c = code[i];
     const two = code.substr(i, 2);
+    if (two === "--" && code[i + 2] === "[") {
+      // long comment --[[ ... ]] or --[=[ ... ]=] (may contain brackets/keywords)
+      const m = /^--\[(=*)\[/.exec(code.slice(i));
+      if (m) {
+        const close = "]" + m[1] + "]";
+        const end = code.indexOf(close, i + m[0].length);
+        i = end === -1 ? n : end + close.length;
+        out += "\n";
+        continue;
+      }
+    }
     if (two === "--") {
       const ni = code.indexOf("\n", i);
       i = ni === -1 ? n : ni;
@@ -179,16 +190,13 @@ function balanceCheck(code) {
     const closes = (s.match(new RegExp("\\" + close, "g")) || []).length;
     if (opens !== closes) problems.push(opens + " '" + open + "' vs " + closes + " '" + close + "'");
   }
-  // Block keywords: every function/if/for/while/do/repeat needs a matching end/until.
-  const forDo = (s.match(/\bfor\b[^\n]*?\bdo\b/g) || []).length;
-  const whileDo = (s.match(/\bwhile\b[^\n]*?\bdo\b/g) || []).length;
+  // Every function/if/do/repeat opens one block. A for/while already owns its
+  // "do", so counting "do" (not the loop keyword) works even when a loop header
+  // is wrapped over several lines.
   const opens =
     (s.match(/\bfunction\b/g) || []).length +
     (s.match(/\bif\b/g) || []).length +
-    (s.match(/\bfor\b/g) || []).length +
-    (s.match(/\bwhile\b/g) || []).length +
-    (s.match(/\bdo\b/g) || []).length -
-    forDo - whileDo +
+    (s.match(/\bdo\b/g) || []).length +
     (s.match(/\brepeat\b/g) || []).length;
   const closes = (s.match(/\bend\b/g) || []).length + (s.match(/\buntil\b/g) || []).length;
   if (opens !== closes) problems.push(opens + " block openers vs " + closes + "'end'/'until'");

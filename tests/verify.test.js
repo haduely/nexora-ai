@@ -188,6 +188,43 @@ check("missing `end` flagged as a syntax error", () => {
   assert.ok(codes(result).includes("SYNTAX"), JSON.stringify(result.findings));
 });
 
+check("long --[=[ comments are not counted as code", () => {
+  const answer = [
+    "**ModuleScript — ReplicatedStorage.Anim**",
+    "```lua",
+    "--[=[",
+    "  A note with [brackets] and keywords: if x then y end",
+    "]=]",
+    "local function build()",
+    "  return 1",
+    "end",
+    "return build",
+    "```"
+  ].join("\n");
+  const result = verifier.verifyAnswer(answer);
+  assert.ok(!codes(result).includes("SYNTAX"), JSON.stringify(result.findings));
+});
+
+check("wrapped `for ... do` headers do not fake a syntax error", () => {
+  const answer = [
+    "**ModuleScript — ReplicatedStorage.Anim**",
+    "```lua",
+    "local frames = {",
+    "\t{ time = 0 },",
+    "\t{ time = 1 },",
+    "}",
+    "for _, frame in ipairs({",
+    "\t{ time = 0 },",
+    "\t{ time = 1 },",
+    "}) do",
+    "\tprint(frame.time)",
+    "end",
+    "```"
+  ].join("\n");
+  const result = verifier.verifyAnswer(answer);
+  assert.ok(!codes(result).includes("SYNTAX"), JSON.stringify(result.findings));
+});
+
 check("while true do without a yield is flagged", () => {
   const answer = [
     "**Server Script — ServerScriptService.Spin**",
