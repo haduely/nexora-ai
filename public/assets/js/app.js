@@ -36,7 +36,10 @@
     if (!VIEW_META[name]) name = "chat";
 
     document.querySelectorAll(".nav-item").forEach(function (item) {
-      item.classList.toggle("active", item.getAttribute("data-view") === name);
+      const active = item.getAttribute("data-view") === name;
+      item.classList.toggle("active", active);
+      if (active) item.setAttribute("aria-current", "page");
+      else item.removeAttribute("aria-current");
     });
     document.querySelectorAll("[data-view-panel]").forEach(function (panel) {
       panel.classList.toggle("hidden", panel.getAttribute("data-view-panel") !== name);
@@ -64,10 +67,14 @@
   function openSidebar() {
     document.getElementById("sidebar").classList.add("open");
     document.getElementById("sidebarOverlay").hidden = false;
+    const menu = document.getElementById("btnMenu");
+    if (menu) menu.setAttribute("aria-expanded", "true");
   }
   function closeSidebar() {
     document.getElementById("sidebar").classList.remove("open");
     document.getElementById("sidebarOverlay").hidden = true;
+    const menu = document.getElementById("btnMenu");
+    if (menu) menu.setAttribute("aria-expanded", "false");
   }
 
   /* ---------------------------- server status ------------------------- */
@@ -202,13 +209,18 @@
     const detail = document.getElementById("studioStatusDetail");
     if (!pill) return;
 
-    if (!s) {
-      pill.innerHTML = '<span class="dot dot-off"></span> Studio · checking…';
+    if (!s || s.connecting) {
+      pill.innerHTML = '<span class="dot dot-warn"></span> Studio · checking…';
+      if (side) side.innerHTML = '<span class="dot dot-warn"></span><span>Studio · checking…</span>';
+      if (badge) { badge.textContent = "Checking…"; badge.className = "badge badge-off"; }
+      if (dot) dot.className = "dot dot-warn dot-lg";
+      if (title) title.textContent = "Connecting…";
+      if (detail) detail.textContent = "Probing the configured bridge / MCP endpoint — this page never assumes a connection.";
       return;
     }
 
     const connected = s.connected === true;
-    const label = connected ? s.kind.toUpperCase() : "Disconnected";
+    const label = connected ? String(s.kind || "mcp").toUpperCase() : "Disconnected";
     const dotClass = connected ? "dot dot-ok" : "dot dot-off";
 
     pill.innerHTML = '<span class="' + dotClass + '"></span> Studio · ' + label;
@@ -235,7 +247,8 @@
   }
 
   async function refreshStudio(force) {
-    if (store.state.boot.studio === undefined) renderStudio();
+    store.state.boot.studio = { connecting: true };
+    renderStudio();
     try {
       store.state.boot.studio = await fetchJson("/api/studio/status" + (force ? "?refresh=1" : ""));
     } catch (err) {
@@ -301,6 +314,10 @@
     });
 
     document.getElementById("btnNewChat").addEventListener("click", function () {
+      if (global.NexoraChat && global.NexoraChat.isPending && global.NexoraChat.isPending()) {
+        showToast("Wait for the current reply before starting another chat.");
+        return;
+      }
       store.createConversation();
       global.NexoraChat.renderAll();
       setView("chat");
@@ -328,6 +345,7 @@
       showToast("Re-checking local server health…");
     });
     document.getElementById("btnClearPrefs").addEventListener("click", function () {
+      if (!global.confirm("Clear local interface preferences? Saved chats and account data are not deleted.")) return;
       store.clearPrefs();
       showToast("Local preferences cleared.");
       setTimeout(function () { global.location.reload(); }, 700);
@@ -409,7 +427,14 @@
       closeAccountPopover();
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeAccountPopover();
+      if (e.key !== "Escape") return;
+      closeAccountPopover();
+      const sidebar = document.getElementById("sidebar");
+      if (sidebar && sidebar.classList.contains("open")) {
+        closeSidebar();
+        const menu = document.getElementById("btnMenu");
+        if (menu) menu.focus();
+      }
     });
 
     if (global.NexoraProviders) global.NexoraProviders.init();

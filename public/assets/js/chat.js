@@ -163,10 +163,11 @@
     const el = document.createElement("div");
     el.className = "msg assistant typing";
     el.id = "nxTyping";
+    el.setAttribute("aria-label", "Nexora is thinking");
     el.innerHTML =
       '<div class="msg-avatar">' + avatarSvg("assistant") + "</div>" +
       '<div class="msg-body"><div class="msg-name">Nexora</div>' +
-      '<div class="msg-content"><span class="typing-dots"><i></i><i></i><i></i></span></div></div>';
+      '<div class="msg-content"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="sr-only">Nexora is thinking…</span></div></div>';
     els.messages.appendChild(el);
     scrollToBottom(false);
   }
@@ -272,13 +273,18 @@
       const userMsg = store.pushMessage({ role: "user", content: text });
       if (conv.messages.length === 1) renderAll();
       else appendMessage(userMsg);
+      const modelsState = store.state.boot.models;
+      const providerConfigUnavailable = !modelsState || modelsState.error;
       const notice = store.pushMessage({
         role: "notice",
-        content:
-          "**No AI provider is active, so no model was called.**\n\n" +
-          "Open **Models** and press *Save & Activate* on a provider — " +
-          "**Pollinations** works immediately with no key, or connect **Gemini** with a free key from " +
-          "[aistudio.google.com/apikey](https://aistudio.google.com/apikey). Your message stays in this conversation."
+        content: providerConfigUnavailable
+          ? "**Nexora could not read the provider configuration, so no model was called.**\n\n" +
+            "Reconnect to the Nexora server, then press **Refresh** on the **Models** page. " +
+            "Your message stays in this conversation."
+          : "**No AI provider is active, so no model was called.**\n\n" +
+            "Open **Models** and press *Save & Activate* on a provider — " +
+            "**Pollinations** works immediately with no key, or connect **Gemini** with a free key from " +
+            "[aistudio.google.com/apikey](https://aistudio.google.com/apikey). Your message stays in this conversation."
       });
       appendMessage(notice);
       return;
@@ -309,7 +315,9 @@
 
   function updateSendState() {
     els.send.disabled = pending || !els.input.value.trim();
-    els.send.textContent = pending ? "Sending…" : "Send";
+    const label = els.send.querySelector("[data-send-label]");
+    if (label) label.textContent = pending ? "Sending…" : "Send";
+    else els.send.textContent = pending ? "Sending…" : "Send";
   }
 
   function autoResize() {
@@ -389,5 +397,5 @@
     renderAll();
   }
 
-  global.NexoraChat = { init: init, renderAll: renderAll, sendMessage: sendMessage };
+  global.NexoraChat = { init: init, renderAll: renderAll, sendMessage: sendMessage, isPending: function () { return pending; } };
 })(window);

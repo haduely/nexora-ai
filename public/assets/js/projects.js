@@ -25,14 +25,22 @@
     return new Date(ts).toLocaleDateString();
   }
 
+  function setError(msg) {
+    const el = document.getElementById("projectsError");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.classList.toggle("hidden", !msg);
+  }
+
   function convRow(conv) {
+    const active = store.state.activeId && (conv.id === store.state.activeId || conv.persistedId === store.state.activeId);
     return (
-      '<div class="conv-row" data-conv="' + esc(conv.persistedId || conv.id) + '">' +
-        '<button class="conv-open" type="button" data-action="open-conv" title="Open this conversation">' +
+      '<div class="conv-row' + (active ? " active" : "") + '" data-conv="' + esc(conv.persistedId || conv.id) + '">' +
+        '<button class="conv-open" type="button" data-action="open-conv" title="Open this conversation"' + (active ? ' aria-current="true"' : "") + ">" +
           '<span class="conv-title">' + esc(conv.title || "New Chat") + "</span>" +
-          '<span class="conv-meta">' + (conv.messageCount || conv.messages.length || 0) + " msgs · " + when(conv.updatedAt) + "</span>" +
+          '<span class="conv-meta">' + (conv.messageCount != null ? conv.messageCount : (conv.messages ? conv.messages.length : 0)) + " msgs · " + when(conv.updatedAt) + "</span>" +
         "</button>" +
-        '<button class="icon-btn conv-del" type="button" data-action="delete-conv" title="Delete conversation" aria-label="Delete conversation">×</button>' +
+        '<button class="conv-del" type="button" data-action="delete-conv" title="Delete conversation" aria-label="Delete conversation">×</button>' +
       "</div>"
     );
   }
@@ -76,14 +84,21 @@
       } else if (workspace && workspace.durable === false) {
         note.textContent = "Saved on this server's temporary disk — it survives reloads but resets when the service redeploys.";
         note.className = "note";
+      } else if (store.state.user) {
+        note.textContent = "Saved to your account on the Nexora server.";
+        note.className = "note";
       } else {
-        note.textContent = "Saved on the Nexora server and scoped to this browser. Nothing is shared with other visitors.";
+        note.textContent = "Saved on the Nexora server and scoped to this browser. Sign in to keep it across devices.";
         note.className = "note";
       }
     }
 
     if (!workspace) {
-      host.innerHTML = '<p class="muted">Loading saved projects…</p>';
+      host.innerHTML =
+        '<div class="skeleton-list" aria-label="Loading saved projects">' +
+          '<div class="skeleton-card"><div class="skeleton-line medium"></div><div class="skeleton-line short"></div></div>' +
+          '<div class="skeleton-card"><div class="skeleton-line medium"></div><div class="skeleton-line short"></div></div>' +
+        "</div>";
       return;
     }
 
@@ -118,6 +133,7 @@
   async function refresh() {
     try {
       await store.loadWorkspace();
+      setError("");
     } catch (_e) { /* render() shows the error */ }
     render();
   }
@@ -157,9 +173,14 @@
       const conv = store.findConversation(convId);
       const label = conv ? conv.title : "this conversation";
       if (!global.confirm('Delete "' + label + '"? This removes it from the server.')) return;
-      await store.deleteConversation(convId);
-      if (global.NexoraChat) global.NexoraChat.renderAll();
-      render();
+      setError("");
+      try {
+        await store.deleteConversation(convId);
+        if (global.NexoraChat) global.NexoraChat.renderAll();
+        render();
+      } catch (err) {
+        setError("Could not delete conversation: " + err.message);
+      }
       return;
     }
 
@@ -170,23 +191,37 @@
     if (action === "rename") {
       const name = global.prompt("Project name", project.name);
       if (!name || !name.trim() || name.trim() === project.name) return;
+      setError("");
       try {
         await store.renameProject(projectId, name.trim());
         render();
       } catch (err) {
-        if (global.NexoraApp) global.NexoraApp.showToast("Rename failed: " + err.message);
+        setError("Rename failed: " + err.message);
       }
       return;
     }
 
     if (action === "delete") {
       if (!global.confirm('Delete project "' + project.name + '"? Its chats are kept under Ungrouped.')) return;
+      setError("");
       try {
         await store.deleteProject(projectId);
         render();
       } catch (err) {
-        if (global.NexoraApp) global.NexoraApp.showToast("Delete failed: " + err.message);
+        setError("Delete failed: " + err.message);
       }
+    }
+  }
+
+  function setFormOpen(open) {
+    const form = document.getElementById("newProjectForm");
+    const toggle = document.getElementById("btnNewProject");
+    if (!form) return;
+    form.classList.toggle("hidden", !open);
+    if (toggle) toggle.textContent = open ? "Cancel" : "New project";
+    if (open) {
+      const name = document.getElementById("newProjectName");
+      if (name) name.focus();
     }
   }
 
@@ -197,20 +232,23 @@
     const descInput = document.getElementById("newProjectDescription");
     const name = nameInput.value.trim();
     if (!name) {
+      setError("Enter a project name first.");
       nameInput.focus();
       return;
     }
     busy = true;
+    setError("");
     const submit = document.getElementById("btnCreateProject");
     if (submit) submit.disabled = true;
     try {
       await store.createProject(name, descInput ? descInput.value.trim() : "");
       nameInput.value = "";
       if (descInput) descInput.value = "";
+      setFormOpen(false);
       render();
       if (global.NexoraApp) global.NexoraApp.showToast('Project "' + name + '" created.');
     } catch (err) {
-      if (global.NexoraApp) global.NexoraApp.showToast("Could not create project: " + err.message);
+      setError("Could not create project: " + err.message);
     } finally {
       busy = false;
       if (submit) submit.disabled = false;
@@ -227,10 +265,11 @@
       toggle.addEventListener("click", function () {
         const formEl = document.getElementById("newProjectForm");
         if (!formEl) return;
-        formEl.classList.toggle("hidden");
-        if (!formEl.classList.contains("hidden")) document.getElementById("newProjectName").focus();
+        setFormOpen(formEl.classList.contains("hidden"));
       });
     }
+    const cancel = document.getElementById("btnCancelProject");
+    if (cancel) cancel.addEventListener("click", function () { setFormOpen(false); });
     render();
   }
 

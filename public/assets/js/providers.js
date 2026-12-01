@@ -19,6 +19,9 @@
 
   const els = {};
   let lastView = null; // last public provider view from the server
+  const lastResults = Object.create(null);
+  const lastModels = Object.create(null);
+  const busyIds = new Set();
 
   function cacheEls() {
     els.grid = document.getElementById("providerGrid");
@@ -96,18 +99,24 @@
     if (!els.grid) return;
     if (view) lastView = view;
     if (!lastView || !lastView.providers) {
-      els.grid.innerHTML = '<p class="muted">Waiting for the local server…</p>';
+      els.grid.innerHTML =
+        '<div class="skeleton-card" aria-label="Loading provider configuration"><div class="skeleton-line medium"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div>' +
+        '<div class="skeleton-card" aria-hidden="true"><div class="skeleton-line medium"></div><div class="skeleton-line short"></div><div class="skeleton-line"></div></div>';
       return;
     }
     const activeId = lastView.active && lastView.active.id;
-    els.grid.innerHTML = PROVIDER_ORDER.filter((id) => lastView.providers[id])
+    const ids = PROVIDER_ORDER.filter((id) => lastView.providers[id]);
+    if (!ids.length) {
+      els.grid.innerHTML =
+        '<div class="empty-card"><h3>No providers returned</h3>' +
+        '<p class="muted">The server responded, but it listed no provider adapters. Refresh the page or check the server configuration.</p></div>';
+      return;
+    }
+    els.grid.innerHTML = ids
       .map((id) => {
         const html = cardHtml(id, lastView.providers[id]);
         return activeId === id
-          ? html.replace('class="provider-card"', 'class="provider-card active"').replace(
-              'data-result hidden',
-              'data-result hidden'
-            )
+          ? html.replace('class="provider-card"', 'class="provider-card active"')
           : html;
       })
       .join("");
@@ -122,13 +131,52 @@
         card.querySelector(".provider-card-head").appendChild(badge);
       }
     }
+
+    // Re-apply transient results, model lists, and busy state after a rebuild.
+    ids.forEach(restoreCardState);
+  }
+
+  function cardFor(id) {
+    return els.grid ? els.grid.querySelector('.provider-card[data-provider="' + id + '"]') : null;
   }
 
   function showResult(card, kind, html) {
+    if (!card) return;
     const box = card.querySelector("[data-result]");
+    if (!box) return;
+    const id = card.getAttribute("data-provider");
+    if (id) lastResults[id] = { kind: kind, html: html };
     box.hidden = false;
     box.className = "provider-result " + kind;
     box.innerHTML = html;
+  }
+
+  function syncBusy(id) {
+    const card = cardFor(id);
+    if (!card) return;
+    const busy = busyIds.has(id);
+    card.setAttribute("data-busy", busy ? "1" : "0");
+    card.querySelectorAll("button[data-act]").forEach(function (button) {
+      button.disabled = busy;
+    });
+  }
+
+  function setBusy(id, busy) {
+    if (busy) busyIds.add(id);
+    else busyIds.delete(id);
+    syncBusy(id);
+  }
+
+  function restoreCardState(id) {
+    const card = cardFor(id);
+    if (!card) return;
+    if (lastModels[id]) fillModelList(id, lastModels[id]);
+    if (lastResults[id]) showResult(card, lastResults[id].kind, lastResults[id].html);
+    syncBusy(id);
+  }
+
+  function errorInfo(err) {
+    return (err && (err.error || (err.payload && err.payload.error))) || {};
   }
 
   /* ------------------------------ actions ------------------------------ */
@@ -136,7 +184,8 @@
   function fillModelList(id, models) {
     const dl = document.getElementById("pfl-" + id);
     if (!dl) return;
-    dl.innerHTML = models.map((m) => '<option value="' + esc(m) + '"></option>').join("");
+    lastModels[id] = models || [];
+    dl.innerHTML = (models || []).map((m) => '<option value="' + esc(m) + '"></option>').join("");
   }
 
   function collectFields(id, card) {
@@ -160,26 +209,27 @@
       global.NexoraApp.refreshModelsView && global.NexoraApp.refreshModelsView();
       global.NexoraApp.showToast("Provider saved — key stored on the server only.");
       // Clear the key field so the secret does not linger in the DOM.
-      const key = card.querySelector("#pf-" + id + "-key");
+      const key = cardFor(id) && cardFor(id).querySelector("#pf-" + id + "-key");
       if (key) key.value = "";
     } catch (err) {
-      const e = err && err.error ? err.error : {};
-      showResult(card, "err", "✕ " + esc(e.message || err.message || "Save failed") + (e.hint ? '<br/><span class="hint">' + esc(e.hint) + "</span>" : ""));
+      const e = errorInfo(err);
+      showResult(cardFor(id) || card, "err", "✕ " + esc(e.message || err.message || "Save failed") + (e.hint ? '<br/><span class="hint">' + esc(e.hint) + "</span>" : ""));
     }
   }
 
   async function clearKey(id, card) {
+    showResult(card, "pending", "Removing stored key…");
     try {
       const data = await api("/api/providers", { provider: id, apiKey: "CLEAR" });
       showResult(card, "ok", "✓ Stored key removed.");
       if (data.view) render(data.view);
+      global.NexoraApp.showToast("Stored key removed from the server.");
     } catch (err) {
-      showResult(card, "err", "✕ " + esc(err.message || "Could not remove key"));
+      showResult(cardFor(id) || card, "err", "✕ " + esc(err.message || "Could not remove key"));
     }
   }
 
   async function testOrLoad(id, card) {
-    const isLoad = true;
     showResult(card, "pending", "Contacting " + id + "…");
     try {
       // Save current field values first (without activating) so the test uses them.
@@ -194,8 +244,8 @@
       );
       if (data.view) render(data.view);
     } catch (err) {
-      const e = err && err.error ? err.error : {};
-      showResult(card, "err", "✕ " + esc(e.message || err.message || "Connection test failed") +
+      const e = errorInfo(err);
+      showResult(cardFor(id) || card, "err", "✕ " + esc(e.message || err.message || "Connection test failed") +
         (e.hint ? '<br/><span class="hint">' + esc(e.hint) + "</span>" : ""));
     }
   }
@@ -212,9 +262,13 @@
       if (!card) return;
       const id = card.getAttribute("data-provider");
       const act = btn.getAttribute("data-act");
-      if (act === "save") save(id, card);
-      else if (act === "test" || act === "load-models") testOrLoad(id, card);
-      else if (act === "clear-key") clearKey(id, card);
+      if (busyIds.has(id)) return;
+      setBusy(id, true);
+      let run = Promise.resolve();
+      if (act === "save") run = save(id, card);
+      else if (act === "test" || act === "load-models") run = testOrLoad(id, card);
+      else if (act === "clear-key") run = clearKey(id, card);
+      Promise.resolve(run).finally(function () { setBusy(id, false); });
     });
   }
 
