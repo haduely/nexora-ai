@@ -77,26 +77,35 @@
       <div class="topbar-actions">
         <div class="account-wrap">
           <button class="chip account-chip" id="accountBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
-            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M20 21a8 8 0 10-16 0M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg>
+            <span class="account-avatar" id="accountAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M20 21a8 8 0 10-16 0M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg></span>
             <span id="accountBtnText">Sign in</span>
           </button>
           <div class="account-popover hidden" id="accountPopover" role="dialog" aria-label="Account">
-            <h3>Account</h3>
-            <p class="muted" id="accountStatus">Sign in to save your projects and chats to your account.</p>
+            <div class="account-pop-head">
+              <h3>Account</h3>
+              <p class="muted" id="accountStatus">Save your projects and chats across devices.</p>
+            </div>
             <div id="accountSignedOut">
               <label class="field" for="accountUsername"><span>Username</span>
-                <input id="accountUsername" type="text" autocomplete="username" maxlength="32" placeholder="yourname" />
+                <input id="accountUsername" type="text" autocomplete="username" maxlength="32" placeholder="yourname" spellcheck="false" />
               </label>
               <label class="field" for="accountPassword" style="margin-top:10px"><span>Password</span>
                 <input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" />
               </label>
+              <p class="account-error hidden" id="accountError" role="status" aria-live="polite"></p>
               <div class="card-actions">
-                <button class="btn btn-primary" id="btnSignup" type="button">Create account</button>
-                <button class="btn btn-ghost" id="btnLogin" type="button">Sign in</button>
+                <button class="btn btn-primary" id="btnLogin" type="button">Sign in</button>
+                <button class="btn btn-ghost" id="btnSignup" type="button">Create account</button>
               </div>
             </div>
             <div id="accountSignedIn" class="hidden">
-              <p class="muted" id="accountUserLine"></p>
+              <div class="account-user-card">
+                <div class="account-user-avatar" id="accountUserAvatar" aria-hidden="true">?</div>
+                <div class="account-user-meta">
+                  <div class="account-user-name" id="accountUserLine">Signed in</div>
+                  <div class="muted">Projects and chats sync to this account.</div>
+                </div>
+              </div>
               <div class="card-actions">
                 <button class="btn btn-ghost" id="btnLogout" type="button">Sign out</button>
               </div>

@@ -251,15 +251,23 @@
     const signedIn = document.getElementById("accountSignedIn");
     const line = document.getElementById("accountUserLine");
     const btnText = document.getElementById("accountBtnText");
-    if (btnText) btnText.textContent = user ? (user.username || "Account") : "Sign in";
+    const avatar = document.getElementById("accountAvatar");
+    const userAvatar = document.getElementById("accountUserAvatar");
+    const err = document.getElementById("accountError");
+    const name = user ? (user.username || "Account") : "";
+    if (btnText) btnText.textContent = user ? name : "Sign in";
+    if (avatar) avatar.textContent = user ? name.charAt(0).toUpperCase() : "";
+    if (avatar && !user) avatar.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M20 21a8 8 0 10-16 0M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg>';
+    if (userAvatar) userAvatar.textContent = user ? name.charAt(0).toUpperCase() : "?";
+    if (err) { err.textContent = ""; err.classList.add("hidden"); }
     if (!status || !out || !signedIn) return;
     if (user) {
       status.textContent = "Your projects and chats are saved to this account.";
       out.classList.add("hidden");
       signedIn.classList.remove("hidden");
-      if (line) line.textContent = "Signed in as " + (user.username || "account") + ".";
+      if (line) line.textContent = name;
     } else {
-      status.textContent = "Sign in to save your projects and chats to your account.";
+      status.textContent = "Save your projects and chats across devices.";
       out.classList.remove("hidden");
       signedIn.classList.add("hidden");
       if (line) line.textContent = "";
@@ -327,9 +335,24 @@
 
     const accountUser = document.getElementById("accountUsername");
     const accountPass = document.getElementById("accountPassword");
+    const accountErr = document.getElementById("accountError");
+    const btnSignup = document.getElementById("btnSignup");
+    const btnLogin = document.getElementById("btnLogin");
+    const btnLogout = document.getElementById("btnLogout");
+    function setAccountError(msg) {
+      if (!accountErr) return;
+      accountErr.textContent = msg || "";
+      accountErr.classList.toggle("hidden", !msg);
+    }
+    function setAccountBusy(busy) {
+      [btnSignup, btnLogin, btnLogout].forEach(function (b) { if (b) b.disabled = !!busy; });
+    }
     async function handleAuth(action) {
-      const username = accountUser ? accountUser.value : "";
+      const username = accountUser ? accountUser.value.trim() : "";
       const password = accountPass ? accountPass.value : "";
+      if (!username || !password) { setAccountError("Enter a username and password."); return; }
+      setAccountError("");
+      setAccountBusy(true);
       try {
         if (action === "signup") await store.signup(username, password);
         else await store.login(username, password);
@@ -339,20 +362,27 @@
         await reloadWorkspace();
         showToast(action === "signup" ? "Account created." : "Signed in.");
       } catch (err) {
-        showToast(err.message || "Account request failed.");
+        setAccountError(err.message || "Account request failed.");
+      } finally {
+        setAccountBusy(false);
       }
     }
-    const btnSignup = document.getElementById("btnSignup");
-    const btnLogin = document.getElementById("btnLogin");
-    const btnLogout = document.getElementById("btnLogout");
     if (btnSignup) btnSignup.addEventListener("click", function () { handleAuth("signup"); });
     if (btnLogin) btnLogin.addEventListener("click", function () { handleAuth("login"); });
     if (btnLogout) btnLogout.addEventListener("click", async function () {
+      setAccountBusy(true);
       try { await store.logout(); } catch (_e) { /* ignore */ }
       renderAccount();
       closeAccountPopover();
       await reloadWorkspace();
+      setAccountBusy(false);
       showToast("Signed out.");
+    });
+    [accountUser, accountPass].forEach(function (el) {
+      if (!el) return;
+      el.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); handleAuth("login"); }
+      });
     });
 
     const accountBtn = document.getElementById("accountBtn");
@@ -365,8 +395,11 @@
       if (!accountPopover) return;
       const open = accountPopover.classList.contains("hidden");
       if (open) {
+        setAccountError("");
         accountPopover.classList.remove("hidden");
         if (accountBtn) accountBtn.setAttribute("aria-expanded", "true");
+        const focusEl = store.state.user ? btnLogout : (accountUser || btnLogin);
+        if (focusEl && focusEl.focus) setTimeout(function () { focusEl.focus(); }, 30);
       } else closeAccountPopover();
     }
     if (accountBtn) accountBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleAccountPopover(); });
