@@ -20,7 +20,7 @@ const studio = require("./lib/studio");
 const store = require("./lib/store");
 const animation = require("./lib/animation");
 
-const VERSION = "0.5.0";
+const VERSION = "0.6.0";
 const STAGE = 3;
 /**
  * Bind/port resolution.
@@ -150,6 +150,44 @@ function readJsonBody(req) {
     });
     req.on("error", (err) => reject(err));
   });
+}
+
+const SESSION_COOKIE = "nexora_session";
+
+function parseCookies(req) {
+  const raw = String(req.headers.cookie || "");
+  const out = {};
+  raw.split(/;\s*/).forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx <= 0) return;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try { out[k] = decodeURIComponent(v); } catch (_e) { out[k] = v; }
+  });
+  return out;
+}
+
+function secureCookie(req) {
+  if (req.socket && req.socket.encrypted) return true;
+  const proto = String(req.headers["x-forwarded-proto"] || "").toLowerCase();
+  return proto === "https";
+}
+
+function sessionCookie(req, token, maxAge) {
+  const parts = [
+    SESSION_COOKIE + "=" + encodeURIComponent(token),
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Lax",
+    "Max-Age=" + String(Math.max(0, maxAge | 0))
+  ];
+  if (secureCookie(req)) parts.push("Secure");
+  return parts.join("; ");
+}
+
+function currentUser(req) {
+  const cookies = parseCookies(req);
+  return store.sessionUser(cookies[SESSION_COOKIE]);
 }
 
 function publicProviderView(cfg) {
@@ -393,50 +431,87 @@ routes["POST /api/studio/mcp/call"] = async (req, res) => {
 };
 
 /* ------------------------------------------------------------------ */
+/* Accounts: simple username/password, HttpOnly session cookie         */
+/* ------------------------------------------------------------------ */
+
+routes["GET /api/auth/me"] = (req, res) => {
+  const user = currentUser(req);
+  staticFiles.sendJson(res, 200, { user: store.publicUser(user) });
+};
+
+routes["POST /api/auth/signup"] = async (req, res) => {
+  const body = await readJsonBody(req);
+  const out = store.signup(body);
+  try { store.claimDeviceData(out.user.id, req.headers["x-nexora-device"]); } catch (_e) { /* optional */ }
+  staticFiles.sendJson(res, 201, { user: out.user }, {
+    "Set-Cookie": sessionCookie(req, out.token, 30 * 24 * 60 * 60)
+  });
+};
+
+routes["POST /api/auth/login"] = async (req, res) => {
+  const body = await readJsonBody(req);
+  const out = store.login(body);
+  try { store.claimDeviceData(out.user.id, req.headers["x-nexora-device"]); } catch (_e) { /* optional */ }
+  staticFiles.sendJson(res, 200, { user: out.user }, {
+    "Set-Cookie": sessionCookie(req, out.token, 30 * 24 * 60 * 60)
+  });
+};
+
+routes["POST /api/auth/logout"] = (req, res) => {
+  const cookies = parseCookies(req);
+  store.deleteSession(cookies[SESSION_COOKIE]);
+  staticFiles.sendJson(res, 200, { ok: true }, {
+    "Set-Cookie": sessionCookie(req, "", 0)
+  });
+};
+
+/* ------------------------------------------------------------------ */
 /* Stage 3: projects + saved conversations (per device, file-backed)    */
 /* ------------------------------------------------------------------ */
 
-function deviceOf(req) {
-  return store.deviceIdFrom(req.headers["x-nexora-device"]);
+function ownerOf(req) {
+  const user = currentUser(req);
+  if (user) return store.ownerKeyForUser(user.id);
+  return store.ownerKeyForDevice(store.deviceIdFrom(req.headers["x-nexora-device"]));
 }
 
 routes["GET /api/workspace"] = (req, res) => {
-  staticFiles.sendJson(res, 200, store.workspace(deviceOf(req)));
+  staticFiles.sendJson(res, 200, store.workspace(ownerOf(req)));
 };
 
 routes["POST /api/projects"] = async (req, res) => {
   const body = await readJsonBody(req);
-  const project = store.createProject(deviceOf(req), body);
+  const project = store.createProject(ownerOf(req), body);
   staticFiles.sendJson(res, 201, { project: project });
 };
 
 routes["PATCH /api/projects/:id"] = async (req, res, params) => {
   const body = await readJsonBody(req);
-  const project = store.updateProject(deviceOf(req), params.id, body);
+  const project = store.updateProject(ownerOf(req), params.id, body);
   staticFiles.sendJson(res, 200, { project: project });
 };
 
 routes["DELETE /api/projects/:id"] = (req, res, params) => {
-  staticFiles.sendJson(res, 200, store.deleteProject(deviceOf(req), params.id));
+  staticFiles.sendJson(res, 200, store.deleteProject(ownerOf(req), params.id));
 };
 
 routes["POST /api/conversations"] = async (req, res) => {
   const body = await readJsonBody(req);
-  const conversation = store.createConversation(deviceOf(req), body);
+  const conversation = store.createConversation(ownerOf(req), body);
   staticFiles.sendJson(res, 201, { conversation: conversation });
 };
 
 routes["GET /api/conversations/:id"] = (req, res, params) => {
-  staticFiles.sendJson(res, 200, { conversation: store.getConversation(deviceOf(req), params.id) });
+  staticFiles.sendJson(res, 200, { conversation: store.getConversation(ownerOf(req), params.id) });
 };
 
 routes["PUT /api/conversations/:id"] = async (req, res, params) => {
   const body = await readJsonBody(req);
-  staticFiles.sendJson(res, 200, store.saveConversation(deviceOf(req), params.id, body));
+  staticFiles.sendJson(res, 200, store.saveConversation(ownerOf(req), params.id, body));
 };
 
 routes["DELETE /api/conversations/:id"] = (req, res, params) => {
-  staticFiles.sendJson(res, 200, store.deleteConversation(deviceOf(req), params.id));
+  staticFiles.sendJson(res, 200, store.deleteConversation(ownerOf(req), params.id));
 };
 
 /* ------------------------------------------------------------------ */

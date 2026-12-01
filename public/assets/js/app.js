@@ -244,6 +244,41 @@
     renderStudio();
   }
 
+  function renderAccount() {
+    const user = store.state.user;
+    const status = document.getElementById("accountStatus");
+    const out = document.getElementById("accountSignedOut");
+    const signedIn = document.getElementById("accountSignedIn");
+    const line = document.getElementById("accountUserLine");
+    if (!status || !out || !signedIn) return;
+    if (user) {
+      status.textContent = "Signed in. Your projects and chats save to this account.";
+      out.classList.add("hidden");
+      signedIn.classList.remove("hidden");
+      if (line) line.textContent = "Signed in as " + (user.username || "account") + ".";
+    } else {
+      status.textContent = "Sign in to save your projects and chats to your account.";
+      out.classList.remove("hidden");
+      signedIn.classList.add("hidden");
+      if (line) line.textContent = "";
+    }
+  }
+
+  async function reloadWorkspace() {
+    store.state.conversations = [];
+    store.state.projects = [];
+    store.state.activeId = null;
+    try {
+      await store.loadWorkspace();
+      const last = store.state.prefs.lastConversationId;
+      if (last) {
+        await store.openConversation(last).catch(function () { /* ignore */ });
+      }
+    } catch (_e) { /* workspace may be unavailable */ }
+    if (global.NexoraChat) global.NexoraChat.renderAll();
+    if (global.NexoraProjects) global.NexoraProjects.render();
+  }
+
   /* --------------------------------- init ----------------------------- */
 
   function init() {
@@ -288,12 +323,43 @@
       setTimeout(function () { global.location.reload(); }, 700);
     });
 
+    const accountUser = document.getElementById("accountUsername");
+    const accountPass = document.getElementById("accountPassword");
+    async function handleAuth(action) {
+      const username = accountUser ? accountUser.value : "";
+      const password = accountPass ? accountPass.value : "";
+      try {
+        if (action === "signup") await store.signup(username, password);
+        else await store.login(username, password);
+        if (accountPass) accountPass.value = "";
+        renderAccount();
+        await reloadWorkspace();
+        showToast(action === "signup" ? "Account created." : "Signed in.");
+      } catch (err) {
+        showToast(err.message || "Account request failed.");
+      }
+    }
+    const btnSignup = document.getElementById("btnSignup");
+    const btnLogin = document.getElementById("btnLogin");
+    const btnLogout = document.getElementById("btnLogout");
+    if (btnSignup) btnSignup.addEventListener("click", function () { handleAuth("signup"); });
+    if (btnLogin) btnLogin.addEventListener("click", function () { handleAuth("login"); });
+    if (btnLogout) btnLogout.addEventListener("click", async function () {
+      try { await store.logout(); } catch (_e) { /* ignore */ }
+      renderAccount();
+      await reloadWorkspace();
+      showToast("Signed out.");
+    });
+
     if (global.NexoraProviders) global.NexoraProviders.init();
     if (global.NexoraProjects) global.NexoraProjects.init();
     global.NexoraChat.init();
 
-    // Restore this browser's saved workspace, then reopen the last chat.
-    store.loadWorkspace()
+    // Restore auth + this browser's saved workspace, then reopen the last chat.
+    renderAccount();
+    store.refreshAuth()
+      .then(function () { renderAccount(); })
+      .then(function () { return store.loadWorkspace(); })
       .then(function () {
         const last = store.state.prefs.lastConversationId;
         if (last) {

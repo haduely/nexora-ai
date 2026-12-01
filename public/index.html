@@ -285,6 +285,30 @@
             </div>
           </div>
 
+          <div class="card" id="accountCard">
+            <h3>Account</h3>
+            <p class="muted" id="accountStatus">Sign in to save your projects and chats to your account.</p>
+            <div id="accountSignedOut">
+              <label class="field" for="accountUsername"><span>Username</span>
+                <input id="accountUsername" type="text" autocomplete="username" maxlength="32" placeholder="yourname" />
+              </label>
+              <label class="field" for="accountPassword" style="margin-top:10px"><span>Password</span>
+                <input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" />
+              </label>
+              <div class="card-actions">
+                <button class="btn btn-primary" id="btnSignup" type="button">Create account</button>
+                <button class="btn btn-ghost" id="btnLogin" type="button">Sign in</button>
+              </div>
+            </div>
+            <div id="accountSignedIn" class="hidden">
+              <p class="muted" id="accountUserLine"></p>
+              <div class="card-actions">
+                <button class="btn btn-ghost" id="btnLogout" type="button">Sign out</button>
+              </div>
+            </div>
+            <p class="note" id="accountNote">Accounts are stored on the Nexora server. Passwords are hashed; they are never stored in plain text.</p>
+          </div>
+
           <div class="card">
             <h3>Security</h3>
             <ul class="bullets">
@@ -300,7 +324,7 @@
             <h3>About</h3>
             <p class="about-brand">NEXORA <b>AI</b></p>
             <p class="muted">An AI development assistant for Roblox: describe what you want, Nexora plans it, and applies approved changes through a real Studio integration.</p>
-            <p class="note">This build implements <b>Stage 2 (AI Connection)</b> — the interface, local server, and <b>real AI chat</b> through configured providers. Projects persistence arrives in Stage 3; the Studio connection in Stage 4. Nothing in the chat is simulated — every assistant reply comes from the model your active provider returns.</p>
+            <p class="note">This build includes real AI chat, saved projects/conversations, accounts, and animation authoring. Studio connection is available through the local bridge. Nothing in the chat is simulated — every assistant reply comes from the configured model.</p>
           </div>
         </div>
       </div>

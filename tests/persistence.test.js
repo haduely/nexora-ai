@@ -213,8 +213,12 @@ async function main() {
       assert.ok(fs.existsSync(file), "store file missing");
       const raw = fs.readFileSync(file, "utf8");
       const parsed = JSON.parse(raw);
-      assert.strictEqual(parsed.version, 1);
+      assert.strictEqual(parsed.version, 2);
       assert.ok(raw.indexOf("apiKey") === -1, "store must not hold provider keys");
+      for (const user of Object.values(parsed.users || {})) {
+        assert.ok(!("password" in user), "store must not hold plaintext passwords");
+        assert.ok(typeof user.passwordHash === "string" && user.passwordHash.length > 20, "password hash missing");
+      }
     });
   } finally {
     await stopServer(child);

@@ -22,7 +22,7 @@ Dark charcoal + violet interface · real local server · honest status reporting
 
 **Chat, projects, and saved conversations are live.** Sending a message today calls the active AI provider through the
 local server and renders the model's genuine reply. If a provider fails, the UI
-shows the provider's real error with a working Retry — **nothing is ever faked.** Projects and chat history are stored on the Nexora server, scoped to your browser (a random device id, not an account).
+shows the provider's real error with a working Retry — **nothing is ever faked.** Projects and chat history are stored on the Nexora server, scoped to your browser, or to your account when you sign in.
 Features that belong to later stages are shown as clearly labeled "arrives in
 Stage X" states.
 

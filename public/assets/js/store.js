@@ -4,8 +4,8 @@
  * Conversations live in memory for instant rendering and are mirrored to the
  * Nexora server so they survive a page reload. Each browser gets a random
  * device id; the server scopes saved projects/conversations to it, so on a
- * shared deployment nobody else can see your chats. This is not an account:
- * clearing site data starts a fresh, empty workspace.
+ * shared deployment nobody else can see your chats. You can also create an
+ * account to save the same workspace across browsers/devices.
  *
  * Only tiny UI preferences stay in localStorage.
  */
@@ -20,6 +20,7 @@
     conversations: [],
     projects: [],
     activeId: null,
+    user: null,
     boot: {
       health: null,
       models: null,
@@ -83,6 +84,7 @@
   function api(method, path, body) {
     const options = {
       method: method,
+      credentials: "same-origin",
       headers: { Accept: "application/json", "X-Nexora-Device": deviceId() }
     };
     if (body !== undefined) {
@@ -100,6 +102,38 @@
         }
         return parsed;
       });
+    });
+  }
+
+  function refreshAuth() {
+    return api("GET", "/api/auth/me").then(function (data) {
+      state.user = data && data.user ? data.user : null;
+      return state.user;
+    }).catch(function () {
+      state.user = null;
+      return null;
+    });
+  }
+
+  function signup(username, password) {
+    return api("POST", "/api/auth/signup", { username: username, password: password }).then(function (data) {
+      state.user = data.user || null;
+      return data.user;
+    });
+  }
+
+  function login(username, password) {
+    return api("POST", "/api/auth/login", { username: username, password: password }).then(function (data) {
+      state.user = data.user || null;
+      return data.user;
+    });
+  }
+
+  function logout() {
+    return api("POST", "/api/auth/logout", {}).then(function () {
+      state.user = null;
+    }).catch(function () {
+      state.user = null;
     });
   }
 
@@ -343,6 +377,10 @@
     clearPrefs: clearPrefs,
     deviceId: deviceId,
     api: api,
+    refreshAuth: refreshAuth,
+    signup: signup,
+    login: login,
+    logout: logout,
     createConversation: createConversation,
     activeConversation: activeConversation,
     ensureConversation: ensureConversation,
