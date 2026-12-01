@@ -250,9 +250,11 @@
     const out = document.getElementById("accountSignedOut");
     const signedIn = document.getElementById("accountSignedIn");
     const line = document.getElementById("accountUserLine");
+    const btnText = document.getElementById("accountBtnText");
+    if (btnText) btnText.textContent = user ? (user.username || "Account") : "Sign in";
     if (!status || !out || !signedIn) return;
     if (user) {
-      status.textContent = "Signed in. Your projects and chats save to this account.";
+      status.textContent = "Your projects and chats are saved to this account.";
       out.classList.add("hidden");
       signedIn.classList.remove("hidden");
       if (line) line.textContent = "Signed in as " + (user.username || "account") + ".";
@@ -333,6 +335,7 @@
         else await store.login(username, password);
         if (accountPass) accountPass.value = "";
         renderAccount();
+        closeAccountPopover();
         await reloadWorkspace();
         showToast(action === "signup" ? "Account created." : "Signed in.");
       } catch (err) {
@@ -347,8 +350,33 @@
     if (btnLogout) btnLogout.addEventListener("click", async function () {
       try { await store.logout(); } catch (_e) { /* ignore */ }
       renderAccount();
+      closeAccountPopover();
       await reloadWorkspace();
       showToast("Signed out.");
+    });
+
+    const accountBtn = document.getElementById("accountBtn");
+    const accountPopover = document.getElementById("accountPopover");
+    function closeAccountPopover() {
+      if (accountPopover) accountPopover.classList.add("hidden");
+      if (accountBtn) accountBtn.setAttribute("aria-expanded", "false");
+    }
+    function toggleAccountPopover() {
+      if (!accountPopover) return;
+      const open = accountPopover.classList.contains("hidden");
+      if (open) {
+        accountPopover.classList.remove("hidden");
+        if (accountBtn) accountBtn.setAttribute("aria-expanded", "true");
+      } else closeAccountPopover();
+    }
+    if (accountBtn) accountBtn.addEventListener("click", function (e) { e.stopPropagation(); toggleAccountPopover(); });
+    document.addEventListener("click", function (e) {
+      if (!accountPopover || accountPopover.classList.contains("hidden")) return;
+      if (accountPopover.contains(e.target) || (accountBtn && accountBtn.contains(e.target))) return;
+      closeAccountPopover();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeAccountPopover();
     });
 
     if (global.NexoraProviders) global.NexoraProviders.init();

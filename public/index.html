@@ -75,6 +75,35 @@
         <p id="viewSubtitle">Describe what you want to build</p>
       </div>
       <div class="topbar-actions">
+        <div class="account-wrap">
+          <button class="chip account-chip" id="accountBtn" type="button" aria-haspopup="dialog" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M20 21a8 8 0 10-16 0M12 11a4 4 0 100-8 4 4 0 000 8z"/></svg>
+            <span id="accountBtnText">Sign in</span>
+          </button>
+          <div class="account-popover hidden" id="accountPopover" role="dialog" aria-label="Account">
+            <h3>Account</h3>
+            <p class="muted" id="accountStatus">Sign in to save your projects and chats to your account.</p>
+            <div id="accountSignedOut">
+              <label class="field" for="accountUsername"><span>Username</span>
+                <input id="accountUsername" type="text" autocomplete="username" maxlength="32" placeholder="yourname" />
+              </label>
+              <label class="field" for="accountPassword" style="margin-top:10px"><span>Password</span>
+                <input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" />
+              </label>
+              <div class="card-actions">
+                <button class="btn btn-primary" id="btnSignup" type="button">Create account</button>
+                <button class="btn btn-ghost" id="btnLogin" type="button">Sign in</button>
+              </div>
+            </div>
+            <div id="accountSignedIn" class="hidden">
+              <p class="muted" id="accountUserLine"></p>
+              <div class="card-actions">
+                <button class="btn btn-ghost" id="btnLogout" type="button">Sign out</button>
+              </div>
+            </div>
+            <p class="note" id="accountNote">Passwords are hashed. On Render's free plan, saved data resets on redeploy.</p>
+          </div>
+        </div>
         <button class="chip model-chip" id="modelChip" type="button" title="Configure a model in Models">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 2.8l8 4.2v10l-8 4.2-8-4.2V7z"/></svg>
           <span id="modelChipText">No model configured</span>
@@ -285,29 +314,7 @@
             </div>
           </div>
 
-          <div class="card" id="accountCard">
-            <h3>Account</h3>
-            <p class="muted" id="accountStatus">Sign in to save your projects and chats to your account.</p>
-            <div id="accountSignedOut">
-              <label class="field" for="accountUsername"><span>Username</span>
-                <input id="accountUsername" type="text" autocomplete="username" maxlength="32" placeholder="yourname" />
-              </label>
-              <label class="field" for="accountPassword" style="margin-top:10px"><span>Password</span>
-                <input id="accountPassword" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" />
-              </label>
-              <div class="card-actions">
-                <button class="btn btn-primary" id="btnSignup" type="button">Create account</button>
-                <button class="btn btn-ghost" id="btnLogin" type="button">Sign in</button>
-              </div>
-            </div>
-            <div id="accountSignedIn" class="hidden">
-              <p class="muted" id="accountUserLine"></p>
-              <div class="card-actions">
-                <button class="btn btn-ghost" id="btnLogout" type="button">Sign out</button>
-              </div>
-            </div>
-            <p class="note" id="accountNote">Accounts are stored on the Nexora server. Passwords are hashed; they are never stored in plain text.</p>
-          </div>
+
 
           <div class="card">
             <h3>Security</h3>
